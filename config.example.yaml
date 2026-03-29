@@ -1,0 +1,193 @@
+default_provider: letsencrypt
+database_path: ./cert-monitor.db
+
+# Provider configurations
+letsencrypt:
+  email: admin@example.com
+  account_key_path: ./letsencrypt-account.key
+  use_staging: false
+  directory_url: ""
+
+digicert:
+  api_key: your-digicert-api-key-here
+  organization: Example Organization Inc.
+  base_url: ""
+
+sectigo:
+  username: your-sectigo-username
+  password: your-sectigo-password
+  customer_uri: InCommonSSL
+  org_id: 12345
+  base_url: ""
+
+# High-value certificate definitions
+high_value_certs:
+  - name: production-api-gateway
+    common_name: api.example.com
+    sans:
+      - api.example.com
+      - api-v2.example.com
+      - gateway.example.com
+    provider: letsencrypt
+    deployment: production-nginx-cluster
+    auto_renew: true
+    renew_days_before: 30
+    alert_email: ops-team@example.com
+    priority: 10
+    tags:
+      - production
+      - critical
+      - api
+      - public-facing
+
+  - name: production-web-frontend
+    common_name: www.example.com
+    sans:
+      - www.example.com
+      - example.com
+    provider: digicert
+    deployment: production-cdn
+    auto_renew: true
+    renew_days_before: 45
+    alert_email: web-team@example.com
+    priority: 9
+    tags:
+      - production
+      - web
+      - public-facing
+
+  - name: internal-vpn
+    common_name: vpn.internal.example.com
+    sans:
+      - vpn.internal.example.com
+      - vpn-backup.internal.example.com
+    provider: sectigo
+    deployment: vpn-gateway
+    auto_renew: true
+    renew_days_before: 60
+    alert_email: security@example.com
+    priority: 8
+    tags:
+      - production
+      - internal
+      - vpn
+      - security
+
+# Deployment configurations
+deployments:
+  # NGINX Example
+  - name: production-nginx-cluster
+    platform: nginx
+    cert_path: /etc/nginx/ssl/api.example.com/cert.pem
+    key_path: /etc/nginx/ssl/api.example.com/key.pem
+    chain_path: /etc/nginx/ssl/api.example.com/chain.pem
+    restart_command: systemctl reload nginx
+    pre_deploy_script: /opt/scripts/backup-nginx-certs.sh
+    post_deploy_script: /opt/scripts/verify-nginx-health.sh
+    platform_config:
+      config_file: /etc/nginx/nginx.conf
+      test_command: nginx -t
+      backup_retention_days: "30"
+    enabled: true
+
+  # Apache Example
+  - name: production-apache-web
+    platform: apache
+    cert_path: /etc/apache2/ssl/www.example.com/cert.pem
+    key_path: /etc/apache2/ssl/www.example.com/key.pem
+    chain_path: /etc/apache2/ssl/www.example.com/chain.pem
+    restart_command: systemctl reload apache2
+    pre_deploy_script: /opt/scripts/backup-apache-certs.sh
+    post_deploy_script: /opt/scripts/verify-apache-health.sh
+    platform_config:
+      config_file: /etc/apache2/sites-enabled/000-default-ssl.conf
+      test_command: apachectl configtest
+    enabled: true
+
+  # A10 ADC Example
+  - name: production-a10-adc
+    platform: a10
+    cert_path: ""
+    key_path: ""
+    chain_path: ""
+    restart_command: ""
+    platform_config:
+      host: a10-adc.example.com
+      username: admin
+      password: ${A10_PASSWORD}
+      partition: shared
+      ssl_cert_name: api-example-com
+    enabled: true
+
+  # F5 BIG-IP Example
+  - name: production-f5-bigip
+    platform: f5
+    cert_path: ""
+    key_path: ""
+    chain_path: ""
+    restart_command: ""
+    platform_config:
+      host: f5-lb.example.com
+      username: admin
+      password: ${F5_PASSWORD}
+      partition: Common
+      ssl_cert_name: api.example.com
+      ssl_key_name: api.example.com
+    enabled: true
+
+  # AWS Example (ACM)
+  - name: production-aws-acm
+    platform: aws
+    cert_path: /tmp/cert.pem
+    key_path: /tmp/key.pem
+    chain_path: /tmp/chain.pem
+    restart_command: ""
+    platform_config:
+      region: us-east-1
+      service: acm
+      certificate_arn: arn:aws:acm:us-east-1:123456789012:certificate/abc123
+    enabled: true
+
+  # Azure Example (Key Vault)
+  - name: production-azure-keyvault
+    platform: azure
+    cert_path: /tmp/cert.pem
+    key_path: /tmp/key.pem
+    chain_path: /tmp/chain.pem
+    restart_command: ""
+    platform_config:
+      subscription_id: 12345678-1234-1234-1234-123456789012
+      resource_group: production-rg
+      service: keyvault
+      vault_name: prod-keyvault
+      certificate_name: api-example-com
+    enabled: false
+
+  # GCP Example (Certificate Manager)
+  - name: production-gcp-certmanager
+    platform: gcp
+    cert_path: /tmp/cert.pem
+    key_path: /tmp/key.pem
+    chain_path: /tmp/chain.pem
+    restart_command: ""
+    platform_config:
+      project_id: example-prod-project
+      service: certificatemanager
+      certificate_name: api-example-com
+      location: global
+    enabled: false
+
+  # Generic/Custom Platform Example
+  - name: custom-application
+    platform: generic
+    cert_path: /opt/myapp/ssl/cert.pem
+    key_path: /opt/myapp/ssl/key.pem
+    chain_path: /opt/myapp/ssl/chain.pem
+    restart_command: /opt/myapp/bin/restart.sh
+    pre_deploy_script: /opt/myapp/scripts/pre-deploy.sh
+    post_deploy_script: /opt/myapp/scripts/post-deploy.sh
+    platform_config:
+      deploy_script: /opt/myapp/scripts/deploy-cert.sh
+      test_command: /opt/myapp/bin/health-check.sh
+      config_file: /opt/myapp/config/app.conf
+    enabled: true

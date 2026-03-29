@@ -1,6 +1,6 @@
 # Certificate Monitor
 
-A comprehensive Go utility for SSL/TLS certificate monitoring, management, and security scanning.
+A comprehensive enterprise-grade Go utility for SSL/TLS certificate monitoring, management, automated deployment, and DNS security validation.
 
 ## Features
 
@@ -10,6 +10,7 @@ A comprehensive Go utility for SSL/TLS certificate monitoring, management, and s
 - Configurable warning threshold
 - Detailed certificate information (issuer, validity period, etc.)
 - Summary report with expiring/expired certificates
+- **DNS security validation (CAA, TLSA/DANE, MTA-STS)**
 
 ### 🔐 Certificate Management
 - **Let's Encrypt** integration (ACME protocol) - Default provider
@@ -17,6 +18,8 @@ A comprehensive Go utility for SSL/TLS certificate monitoring, management, and s
 - **Sectigo** Certificate Manager integration
 - Issue, list, revoke, and renew certificates
 - Multi-provider support with easy switching
+- **CSR generation and import**
+- **PKCS12 export/import support**
 
 ### 🚨 Security Scanning
 - Scan local directories for certificates and private keys
@@ -24,11 +27,66 @@ A comprehensive Go utility for SSL/TLS certificate monitoring, management, and s
 - Detect accidentally committed secrets
 - Severity-based finding reports
 - Support for scanning git commit history
+- **DNS security record validation**
+
+### 🗄️ Database & Tracking
+- **SQLite database for certificate lifecycle tracking**
+- Comprehensive metadata tracking:
+  - Owner information (name, email, department, cost center)
+  - Financial tracking (price, renewal price, vendor, PO number)
+  - Support details (email, phone)
+  - Custom notes and tags
+- High-value certificate definitions
+- Deployment history and audit trail
+
+### 🚀 Automated Deployment
+- **Multi-platform certificate deployment**
+- Support for NGINX, Apache, A10, F5, AWS, Azure, GCP
+- Pre/post-deployment script execution
+- Automated service restart/reload
+- Configuration validation and testing
+- Dry-run mode for safe testing
+- Deployment rollback capabilities
+
+### 🌐 DNS Security Validation
+- **CAA (Certificate Authority Authorization)** record checking
+- **TLSA/DANE** (DNS-based Authentication) validation
+- **MTA-STS** (Mail Transfer Agent Strict Transport Security) policy checking
+- Certificate hash verification against TLSA records
 
 ## Installation
 
 ```bash
+# Clone repository
+git clone <repository-url>
+cd cert-monitor
+
+# Install dependencies
+go mod tidy
+
+# Build
 go build
+
+# Optional: Install globally
+go install
+```
+
+## Quick Start
+
+```bash
+# Initialize configuration (YAML or JSON)
+./cert-monitor config -init -file config.yaml
+
+# Edit config.yaml with your settings
+
+# Monitor a host with DNS security checks
+./cert-monitor monitor -host example.com
+
+# Scan for accidentally committed certificates
+./cert-monitor scan -git -path .
+
+# Deploy a certificate (dry run first)
+./cert-monitor deploy -cert-id 123 -deployment production-nginx -dry-run
 ```
 
 ## Usage
@@ -184,7 +242,100 @@ Manage configuration
 
 **Options:**
 - `-init`: Initialize example configuration file
-- `-file`: Configuration file path (default: `config.json`)
+- `-file`: Configuration file path (supports .json, .yaml, .yml)
+
+## New Features
+
+### DNS Security Checking
+
+Validate DNS security records for your domains:
+
+```bash
+# Check all DNS security records
+./cert-monitor dns-check -domain example.com
+
+# Check specific record types
+./cert-monitor dns-check -domain example.com -type CAA
+./cert-monitor dns-check -domain example.com -type TLSA -port 443
+./cert-monitor dns-check -domain example.com -type MTA-STS
+```
+
+### Certificate Database
+
+Track certificates with comprehensive metadata:
+
+```bash
+# Import certificate to database
+./cert-monitor db-import -cert /path/to/cert.pem -owner "ops@example.com" \
+  -department "Engineering" -cost-center "ENG-001" -price 199.99
+
+# Query certificates
+./cert-monitor db-query -expiring 30
+./cert-monitor db-query -owner "ops@example.com"
+./cert-monitor db-query -department "Engineering"
+
+# Generate cost report
+./cert-monitor db-report -type cost -year 2024
+```
+
+### High-Value Certificate Definitions
+
+Define critical certificates in your config:
+
+```yaml
+high_value_certs:
+  - name: production-api
+    common_name: api.example.com
+    sans:
+      - api.example.com
+      - api-v2.example.com
+    provider: letsencrypt
+    deployment: production-nginx
+    auto_renew: true
+    renew_days_before: 30
+    alert_email: ops@example.com
+    priority: 10
+    tags:
+      - production
+      - critical
+```
+
+### Automated Deployment
+
+Deploy certificates to multiple platforms:
+
+```bash
+# Deploy to NGINX
+./cert-monitor deploy -cert-id 123 -deployment production-nginx
+
+# Deploy to Apache
+./cert-monitor deploy -cert-id 123 -deployment production-apache
+
+# Deploy to A10 ADC
+./cert-monitor deploy -cert-id 123 -deployment production-a10
+
+# Deploy to F5 BIG-IP
+./cert-monitor deploy -cert-id 123 -deployment production-f5
+
+# Auto-deploy expiring certificates
+./cert-monitor auto-deploy -days 30
+```
+
+### CSR and PKCS12 Operations
+
+```bash
+# Generate CSR
+./cert-monitor csr-generate -domain api.example.com -org "Example Inc" \
+  -output api.csr -key-output api.key
+
+# Export to PKCS12
+./cert-monitor export-pkcs12 -cert /path/to/cert.pem \
+  -key /path/to/key.pem -output cert.p12 -password secret
+
+# Import from PKCS12
+./cert-monitor import-pkcs12 -input cert.p12 -password secret \
+  -cert-output cert.pem -key-output key.pem
+```
 
 ## Example Outputs
 
@@ -304,20 +455,75 @@ Large commercial CA with flexible management. Best for:
 - Integration with existing systems
 - Volume licensing
 
+## Supported Platforms
+
+### Web Servers
+- **NGINX**: Automated deployment, configuration testing, graceful reload
+- **Apache**: Automated deployment, configuration testing, graceful reload
+
+### Load Balancers / ADCs
+- **A10 Networks**: aXAPI integration for certificate deployment
+- **F5 BIG-IP**: iControl REST API integration
+
+### Cloud Providers
+- **AWS**: ACM, ELB, ALB, CloudFront, IAM certificate management
+- **Azure**: Key Vault, App Service, Front Door, Application Gateway
+- **GCP**: Certificate Manager, Load Balancer, Cloud CDN
+
+### Generic/Custom
+- Custom script-based deployment with pre/post hooks
+- Flexible configuration for any platform
+
+## Configuration
+
+### YAML Configuration (Recommended)
+
+See `config.example.yaml` for a complete example including:
+- Provider configurations (Let's Encrypt, DigiCert, Sectigo)
+- High-value certificate definitions
+- Deployment configurations for all platforms
+- Pre/post-deployment scripts
+- Platform-specific settings
+
+### JSON Configuration
+
+Also supports JSON format:
+
+```bash
+./cert-monitor config -init -file config.json
+```
+
 ## Architecture
 
 ```
 cert-monitor/
 ├── main.go              # CLI entry point
-├── config.go            # Configuration management
+├── config.go            # Configuration (JSON/YAML support)
 ├── providers/           # Certificate provider implementations
 │   ├── provider.go      # Provider interface
 │   ├── letsencrypt/     # Let's Encrypt ACME client
 │   ├── digicert/        # DigiCert API client
 │   └── sectigo/         # Sectigo API client
-└── scanner/             # Security scanning
-    ├── scanner.go       # File system scanner
-    └── git.go           # Git repository scanner
+├── scanner/             # Security scanning
+│   ├── scanner.go       # File system scanner
+│   └── git.go           # Git repository scanner
+├── dns/                 # DNS security validation
+│   └── dns.go           # CAA, TLSA, MTA-STS checking
+├── database/            # SQLite certificate tracking
+│   └── database.go      # Database schema and operations
+├── platforms/           # Deployment platform handlers
+│   ├── platform.go      # Platform interface
+│   ├── nginx.go         # NGINX deployment
+│   ├── apache.go        # Apache deployment
+│   ├── a10.go           # A10 Networks ADC
+│   ├── f5.go            # F5 BIG-IP
+│   ├── cloud.go         # AWS, Azure, GCP
+│   └── generic.go       # Custom/generic platforms
+├── crypto/              # Certificate operations
+│   ├── csr.go           # CSR generation/import
+│   └── pkcs12.go        # PKCS12 export/import
+└── automation/          # Deployment automation
+    └── deployer.go      # Automated deployment orchestration
 ```
 
 ## Security Considerations
@@ -328,16 +534,64 @@ cert-monitor/
 - Never commit API keys or certificates to version control
 - Regularly scan repositories for accidentally committed secrets
 
+## Dependencies
+
+```
+github.com/miekg/dns                      # DNS query and validation
+github.com/mattn/go-sqlite3               # SQLite database
+gopkg.in/yaml.v3                          # YAML configuration
+software.sslmate.com/src/go-pkcs12        # PKCS12 operations
+golang.org/x/crypto/acme                  # ACME/Let's Encrypt
+```
+
+## Documentation
+
+- See [FEATURES.md](FEATURES.md) for detailed feature documentation
+- See [config.example.yaml](config.example.yaml) for configuration examples
+
+## Use Cases
+
+### Enterprise Certificate Management
+- Track certificates across multiple departments and cost centers
+- Automated renewal and deployment
+- Financial reporting for certificate costs
+- Owner accountability and support escalation
+
+### DevOps Automation
+- Automated certificate deployment to NGINX/Apache clusters
+- Integration with CI/CD pipelines
+- Pre/post-deployment testing and validation
+- Rollback capabilities for failed deployments
+
+### Security & Compliance
+- DNS security validation (CAA, TLSA, MTA-STS)
+- Prevent accidental secret commits
+- Audit trail for all certificate operations
+- High-value certificate prioritization
+
+### Multi-Cloud Operations
+- Unified certificate management across AWS, Azure, GCP
+- Consistent deployment workflows
+- Centralized tracking and reporting
+
 ## Go Learning Highlights
 
 This project demonstrates:
-- **TLS/Crypto**: Working with `crypto/tls` and `crypto/x509` for certificate operations
+- **TLS/Crypto**: Working with `crypto/tls`, `crypto/x509`, CSR generation, PKCS12
 - **Network programming**: Using `net.Dialer` with timeouts and TLS connections
-- **HTTP APIs**: RESTful API clients for DigiCert and Sectigo
+- **DNS operations**: DNS queries and validation with `github.com/miekg/dns`
+- **Database**: SQLite integration with complex schemas and queries
+- **HTTP APIs**: RESTful API clients for DigiCert, Sectigo, A10, F5
 - **ACME Protocol**: Let's Encrypt integration with `golang.org/x/crypto/acme`
-- **File I/O**: Reading configurations and scanning file systems
+- **File I/O**: Reading configurations (JSON/YAML) and scanning file systems
 - **Git integration**: Using `os/exec` to interact with git
 - **CLI design**: Multi-command CLI with flag parsing
-- **Interface design**: Provider abstraction for multiple implementations
+- **Interface design**: Provider and platform abstractions for multiple implementations
 - **Error handling**: Graceful error handling throughout
 - **PEM encoding**: Working with PEM-encoded certificates and keys
+- **Configuration**: YAML and JSON parsing with struct tags
+- **Automation**: Deployment orchestration with pre/post hooks
+
+## License
+
+MIT License - See LICENSE file for details
